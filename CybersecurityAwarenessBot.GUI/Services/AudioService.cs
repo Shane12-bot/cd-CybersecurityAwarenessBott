@@ -24,10 +24,11 @@ namespace CybersecurityAwarenessBot.GUI.Services
                 using SoundPlayer player = new SoundPlayer(audioPath);
                 player.Play();
             }
-            catch
+            catch (Exception)
             {
-                // The chatbot continues if audio playback fails.
+                // The application can continue without audio.
             }
         }
     }
 }
+

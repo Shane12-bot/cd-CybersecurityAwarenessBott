@@ -10,6 +10,7 @@ namespace CybersecurityAwarenessBot.GUI
         static void Main()
         {
             ApplicationConfiguration.Initialize();
+
             Application.Run(new frmCybersecurityBot());
         }
     }

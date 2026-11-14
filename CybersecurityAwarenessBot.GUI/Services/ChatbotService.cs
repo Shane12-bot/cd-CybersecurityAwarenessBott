@@ -1,55 +1,88 @@
 ﻿
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace CybersecurityAwarenessBot.GUI.Services
 {
     public class ChatbotService
     {
         private readonly Dictionary<string, List<string>> responses =
-            new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
+            new(StringComparer.OrdinalIgnoreCase)
             {
-                ["password"] = new List<string>
+                ["password"] = new()
                 {
-                    "Use a long, unique password for every account. A password manager can help you keep track of them.",
-                    "Turn on multi-factor authentication wherever possible, especially for email and banking accounts.",
-                    "Avoid using personal details in passwords, such as your birthday or name."
+                    "Use a long, unique password for every account. A password manager can help.",
+                    "Enable multi-factor authentication, especially for email and banking accounts.",
+                    "Avoid using personal details such as your birthday or name in passwords."
                 },
-
-                ["phishing"] = new List<string>
+                ["phishing"] = new()
                 {
-                    "Check the sender's address carefully. Scammers may imitate trusted organisations.",
-                    "Be cautious of messages that pressure you to act urgently or provide personal information.",
-                    "Don't open unexpected attachments or follow suspicious links. Verify the message through an official channel."
+                    "Check the sender's email address carefully. Scammers often imitate trusted organisations.",
+                    "Be cautious of messages that pressure you to act urgently or reveal personal information.",
+                    "Never open unexpected attachments or suspicious links. Verify messages through official channels."
                 },
-
-                ["scam"] = new List<string>
+                ["scam"] = new()
                 {
-                    "Be suspicious of offers that promise guaranteed rewards or demand urgent payments.",
-                    "Never share your banking PIN, password or one-time password with someone who contacts you unexpectedly.",
-                    "Verify unexpected requests for money by contacting the person or organisation using a trusted number."
+                    "Be suspicious of offers promising guaranteed rewards or demanding urgent payments.",
+                    "Never share your banking PIN, password or one-time password with strangers.",
+                    "Verify unexpected requests for money using a trusted contact number."
                 },
-
-                ["privacy"] = new List<string>
+                ["privacy"] = new()
                 {
-                    "Review the privacy settings on your social media accounts and limit who can see your information.",
-                    "Share personal information online only when necessary, and check that a website is legitimate.",
-                    "Use multi-factor authentication and keep your devices and applications updated."
+                    "Review your social media privacy settings and limit who can see your information.",
+                    "Only share personal information online when necessary.",
+                    "Keep your devices updated and enable multi-factor authentication."
                 },
-
-                ["safe browsing"] = new List<string>
+                ["safe browsing"] = new()
                 {
-                    "Make sure websites use HTTPS before entering sensitive information.",
-                    "Avoid downloading files from websites or sources you do not trust.",
-                    "Keep your browser updated and be careful when clicking unfamiliar links."
+                    "Check that websites use HTTPS before entering sensitive information.",
+                    "Avoid downloading files from websites you do not trust.",
+                    "Keep your browser updated and avoid unfamiliar links."
                 }
             };
 
-        private string userName = string.Empty;
-        private string favouriteTopic = string.Empty;
-        private string currentTopic = string.Empty;
+        private string userName = "";
+        private string favouriteTopic = "";
+        private string currentTopic = "";
 
-        private readonly Random random = new Random();
+        private readonly Random random = new();
+
+        public string GetCommandIntent(string message)
+        {
+            if (string.IsNullOrWhiteSpace(message))
+                return "none";
+
+            string input = message.ToLowerInvariant();
+
+            if (ContainsAny(input,
+                "activity log", "show activity", "show activities",
+                "my activities", "recent activities", "view activities",
+                "what have you done for me", "show my history",
+                "view my history", "what did you do",
+                "check my activity", "previous activities",
+                "display activity"))
+                return "activity";
+
+            if (ContainsAny(input,
+                "start quiz", "quiz", "test my knowledge",
+                "test me", "challenge me", "take a test",
+                "start a test", "ask me questions",
+                "cybersecurity questions", "check my knowledge",
+                "play quiz"))
+                return "quiz";
+
+            if (ContainsAny(input,
+                "task assistant", "open tasks", "manage tasks",
+                "my tasks", "show tasks", "add task",
+                "to-do", "todo", "reminder", "remind me",
+                "remember to", "schedule a task",
+                "create a task", "new task", "delete task",
+                "complete task", "mark task"))
+                return "task";
+
+            return "none";
+        }
 
         public string GetResponse(string message)
         {
@@ -59,48 +92,50 @@ namespace CybersecurityAwarenessBot.GUI.Services
             string input = message.Trim();
             string normalised = input.TrimEnd('.', '!', '?', ' ');
 
-            // Remember the user's name.
-            if (input.StartsWith("my name is ", StringComparison.OrdinalIgnoreCase))
-            {
-                string name = input.Substring("my name is ".Length)
-                    .Trim()
-                    .TrimEnd('.', '!', '?');
+            string intent = GetCommandIntent(input);
 
-                if (!string.IsNullOrWhiteSpace(name))
+            if (intent == "activity")
+                return "You can view your recent interactions, tasks and quiz activities in the Activity Log.";
+
+            if (intent == "quiz")
+                return "Let's test your cybersecurity knowledge! Open Start Quiz to begin.";
+
+            if (intent == "task")
+                return "Open the Task Assistant to add, view, complete and delete cybersecurity tasks or reminders.";
+
+            if (input.StartsWith("my name is ",
+                StringComparison.OrdinalIgnoreCase))
+            {
+                string name = input.Substring(11)
+                    .Trim().TrimEnd('.', '!', '?');
+
+                if (name.Length > 0)
                 {
                     userName = name;
                     return $"Nice to meet you, {userName}! I'll remember your name during this conversation.";
                 }
             }
 
-            // Remember the user's favourite topic.
-            string extractedTopic = ExtractFavouriteTopic(input);
+            string topic = ExtractFavouriteTopic(input);
 
-            if (!string.IsNullOrWhiteSpace(extractedTopic))
+            if (!string.IsNullOrWhiteSpace(topic))
             {
-                favouriteTopic = extractedTopic;
-                string recognisedTopic = FindTopic(favouriteTopic);
-
-                if (!string.IsNullOrWhiteSpace(recognisedTopic))
-                    currentTopic = recognisedTopic;
+                favouriteTopic = topic;
+                currentTopic = FindTopic(topic);
 
                 return $"Great! I'll remember that you're interested in {favouriteTopic}.";
             }
 
-            // Recall the user's name.
             if (ContainsAny(normalised,
-                "what is my name",
-                "what's my name",
-                "whats my name",
-                "who am i",
+                "what is my name", "what's my name",
+                "whats my name", "who am i",
                 "do you remember my name"))
             {
                 return string.IsNullOrWhiteSpace(userName)
-                    ? "You haven't told me your name yet. Try saying 'My name is Shane'."
+                    ? "You haven't told me your name yet. Try saying: My name is Shane."
                     : $"Your name is {userName}.";
             }
 
-            // Recall the user's favourite topic.
             if (ContainsAny(normalised,
                 "what am i interested in",
                 "what is my favourite topic",
@@ -109,81 +144,87 @@ namespace CybersecurityAwarenessBot.GUI.Services
                 "what's my favorite topic"))
             {
                 return string.IsNullOrWhiteSpace(favouriteTopic)
-                    ? "You haven't told me your favourite topic yet. Try saying 'I'm interested in privacy'."
+                    ? "You haven't told me your favourite topic yet."
                     : $"You're interested in {favouriteTopic}.";
             }
 
-            // Sentiment detection: empathy and a practical tip.
-            if (ContainsAny(input,
-                "worried", "worry", "scared", "afraid", "concerned", "anxious"))
+            if (ContainsAny(input, "worried", "scared", "afraid",
+                "anxious", "concerned"))
                 return GetSentimentResponse("worried");
 
-            if (ContainsAny(input,
-                "curious", "interested", "want to learn", "wondering", "keen to learn"))
+            if (ContainsAny(input, "curious", "interested",
+                "want to learn", "keen to learn"))
                 return GetSentimentResponse("curious");
 
-            if (ContainsAny(input,
-                "frustrated", "frustrating", "confused", "annoyed", "overwhelmed"))
+            if (ContainsAny(input, "frustrated", "confused",
+                "annoyed", "overwhelmed"))
                 return GetSentimentResponse("frustrated");
 
-            // Follow-up questions.
-            if (ContainsAny(input,
-                "give me another tip", "another tip", "tell me more",
+            if (ContainsAny(input, "another tip", "tell me more",
                 "explain more", "more information", "another one",
                 "more tips", "go on"))
             {
-                string topic = currentTopic;
+                if (responses.ContainsKey(currentTopic))
+                    return GetPersonalisedResponse(currentTopic);
 
-                if (string.IsNullOrWhiteSpace(topic))
-                    topic = FindTopic(favouriteTopic);
-
-                if (IsKnownTopic(topic))
-                {
-                    currentTopic = topic;
-                    return GetPersonalisedResponse(topic);
-                }
-
-                return "I'd be happy to give you another tip. Ask about passwords, phishing, scams, privacy or safe browsing first.";
+                return "Ask me about passwords, phishing, scams, privacy or safe browsing first.";
             }
 
-            // General conversation.
             if (ContainsAny(input, "how are you"))
                 return "I'm running well and ready to help you stay safe online!";
 
             if (ContainsAny(input, "your purpose", "what is your purpose"))
                 return "I'm here to help you recognise cyber threats and practise safer online habits.";
 
-            if (ContainsAny(input, "what can i ask", "what can you help me with"))
-                return "Ask me about password safety, phishing, scams, privacy or safe browsing. You can also ask for another tip.";
+            if (ContainsAny(input, "what can i ask",
+                "what can you help me with"))
+                return "You can ask about passwords, phishing, scams, privacy, safe browsing, tasks, reminders and cybersecurity quizzes.";
 
-            // Greetings.
-            if (normalised.Equals("hello", StringComparison.OrdinalIgnoreCase) ||
-                normalised.Equals("hi", StringComparison.OrdinalIgnoreCase) ||
-                normalised.Equals("hey", StringComparison.OrdinalIgnoreCase))
+            if (normalised.Equals("hello",
+                StringComparison.OrdinalIgnoreCase) ||
+                normalised.Equals("hi",
+                StringComparison.OrdinalIgnoreCase) ||
+                normalised.Equals("hey",
+                StringComparison.OrdinalIgnoreCase))
             {
                 return string.IsNullOrWhiteSpace(userName)
                     ? "Hello! How can I help you stay safe online today?"
                     : $"Hello, {userName}! How can I help you stay safe online today?";
             }
 
-            // Goodbye.
-            if (ContainsAny(normalised, "bye", "goodbye", "see you", "good night"))
+            if (normalised.Equals("bye",
+                StringComparison.OrdinalIgnoreCase) ||
+                normalised.Equals("goodbye",
+                StringComparison.OrdinalIgnoreCase))
             {
-                return string.IsNullOrWhiteSpace(userName)
-                    ? "Goodbye! Stay safe online and remember to think before you click."
-                    : $"Goodbye, {userName}! Stay safe online and remember to think before you click.";
+                return "Goodbye! Stay safe online and remember to think before you click.";
             }
 
-            // Cybersecurity topics.
-            string matchedTopic = FindTopic(input);
+            List<string> matchedTopics = FindAllTopics(input);
 
-            if (IsKnownTopic(matchedTopic))
+            if (matchedTopics.Count > 1)
             {
-                currentTopic = matchedTopic;
+                string result = "I noticed several cybersecurity topics in your message:" +
+                                Environment.NewLine;
+
+                foreach (string matchedTopic in matchedTopics)
+                {
+                    result += Environment.NewLine +
+                              matchedTopic.ToUpperInvariant() + ": " +
+                              GetRandomResponse(matchedTopic);
+                }
+
+                currentTopic = matchedTopics.Last();
+                return result;
+            }
+
+            if (matchedTopics.Count == 1)
+            {
+                currentTopic = matchedTopics[0];
                 return GetPersonalisedResponse(currentTopic);
             }
 
-            return "I'm not sure I understand. Try asking about passwords, phishing, scams, privacy or safe browsing. You can also tell me if you're worried, curious or frustrated.";
+            return "I'm not sure I understand. Try asking about passwords, phishing, scams, privacy or safe browsing. You can also start a quiz, manage tasks or view your activity log.";
         }
 
         private string ExtractFavouriteTopic(string input)
@@ -194,14 +235,21 @@ namespace CybersecurityAwarenessBot.GUI.Services
                 "i am interested in ",
                 "my favourite topic is ",
                 "my favorite topic is ",
+                "my favourite subject is ",
+                "my favorite subject is ",
                 "i like learning about ",
+                "i enjoy learning about ",
                 "i am curious about ",
-                "i'm curious about "
+                "i'm curious about ",
+                "i want to learn about ",
+                "i love learning about ",
+                "my interest is "
             };
 
             foreach (string prefix in prefixes)
             {
-                if (input.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                if (input.StartsWith(prefix,
+                    StringComparison.OrdinalIgnoreCase))
                 {
                     return input.Substring(prefix.Length)
                         .Trim()
@@ -209,14 +257,14 @@ namespace CybersecurityAwarenessBot.GUI.Services
                 }
             }
 
-            return string.Empty;
+            return "";
         }
 
         private string GetRandomResponse(string topic)
         {
-            if (!responses.TryGetValue(topic, out List<string>? options) ||
-                options == null ||
-                options.Count == 0)
+            if (!responses.TryGetValue(topic,
+                out List<string>? options) ||
+                options == null || options.Count == 0)
             {
                 return "I don't have information about that topic yet.";
             }
@@ -235,82 +283,133 @@ namespace CybersecurityAwarenessBot.GUI.Services
 
         private bool ContainsAny(string input, params string[] phrases)
         {
-            foreach (string phrase in phrases)
-            {
-                if (input.IndexOf(phrase, StringComparison.OrdinalIgnoreCase) >= 0)
-                    return true;
-            }
-
-            return false;
+            return phrases.Any(phrase =>
+                input.Contains(phrase,
+                    StringComparison.OrdinalIgnoreCase));
         }
 
         private string GetSentimentResponse(string sentiment)
         {
             string topic = currentTopic;
 
-            if (!IsKnownTopic(topic))
+            if (!responses.ContainsKey(topic))
                 topic = FindTopic(favouriteTopic);
 
-            string tip;
-
-            if (IsKnownTopic(topic))
-            {
-                tip = GetRandomResponse(topic);
-            }
-            else
-            {
-                tip = sentiment switch
-                {
-                    "worried" => "Never share your passwords, PINs or one-time passwords with someone who contacts you unexpectedly.",
-                    "curious" => "Start by using unique passwords and enabling multi-factor authentication on important accounts.",
-                    "frustrated" => "Start with one simple step: use a unique password for your email account and enable multi-factor authentication.",
-                    _ => "Use unique passwords and enable multi-factor authentication on important accounts."
-                };
-            }
+            string tip = responses.ContainsKey(topic)
+                ? GetRandomResponse(topic)
+                : "Use unique passwords and enable multi-factor authentication on important accounts.";
 
             return sentiment switch
             {
                 "worried" =>
-                    "It's understandable to feel worried about cybersecurity. You're doing the right thing by learning about it. Here's a practical tip: " + tip,
+                    "It's understandable to feel worried about cybersecurity. You're doing the right thing by learning. Here's a tip: " + tip,
 
                 "curious" =>
-                    "It's great that you're curious about cybersecurity! Here's something useful to try: " + tip,
+                    "It's great that you're curious about cybersecurity! Here's something useful: " + tip,
 
                 "frustrated" =>
                     "Cybersecurity can feel confusing, but we can take it one step at a time. Here's a practical tip: " + tip,
 
-                _ => "I'm here to help. Let's work through the cybersecurity topic together."
+                _ => tip
             };
-        }
-
-        private bool IsKnownTopic(string topic)
-        {
-            return !string.IsNullOrWhiteSpace(topic) &&
-                   responses.ContainsKey(topic);
         }
 
         private string FindTopic(string topic)
         {
             if (string.IsNullOrWhiteSpace(topic))
-                return string.Empty;
+                return "";
 
-            if (topic.Contains("password", StringComparison.OrdinalIgnoreCase))
+            if (topic.Contains("password",
+                StringComparison.OrdinalIgnoreCase) ||
+                topic.Contains("passcode",
+                StringComparison.OrdinalIgnoreCase))
                 return "password";
 
-            if (topic.Contains("phishing", StringComparison.OrdinalIgnoreCase))
+            if (topic.Contains("phishing",
+                StringComparison.OrdinalIgnoreCase) ||
+                topic.Contains("fake email",
+                StringComparison.OrdinalIgnoreCase))
                 return "phishing";
 
-            if (topic.Contains("scam", StringComparison.OrdinalIgnoreCase))
+            if (topic.Contains("scam",
+                StringComparison.OrdinalIgnoreCase) ||
+                topic.Contains("fraud",
+                StringComparison.OrdinalIgnoreCase))
                 return "scam";
 
-            if (topic.Contains("privacy", StringComparison.OrdinalIgnoreCase))
+            if (topic.Contains("privacy",
+                StringComparison.OrdinalIgnoreCase) ||
+                topic.Contains("personal information",
+                StringComparison.OrdinalIgnoreCase))
                 return "privacy";
 
-            if (topic.Contains("browsing", StringComparison.OrdinalIgnoreCase) ||
-                topic.Contains("browser", StringComparison.OrdinalIgnoreCase))
+            if (topic.Contains("browser",
+                StringComparison.OrdinalIgnoreCase) ||
+                topic.Contains("browsing",
+                StringComparison.OrdinalIgnoreCase) ||
+                topic.Contains("internet safety",
+                StringComparison.OrdinalIgnoreCase))
                 return "safe browsing";
 
-            return string.Empty;
+            return "";
+        }
+
+        private List<string> FindAllTopics(string input)
+        {
+            List<string> matchedTopics = new();
+
+            Dictionary<string, string[]> topicKeywords = new()
+            {
+                ["password"] = new[]
+                {
+                    "password", "passcode", "login details",
+                    "account security", "strong password",
+                    "weak password", "password safety"
+                },
+
+                ["phishing"] = new[]
+                {
+                    "phishing", "fake email", "fake emails",
+                    "suspicious email", "suspicious emails",
+                    "fake message", "suspicious message",
+                    "malicious link", "fake website"
+                },
+
+                ["scam"] = new[]
+                {
+                    "scam", "scams", "fraud", "fraudulent",
+                    "online fraud", "fake offer", "fake offers",
+                    "money scam", "identity theft"
+                },
+
+                ["privacy"] = new[]
+                {
+                    "privacy", "personal information",
+                    "private information", "data protection",
+                    "data privacy", "social media privacy"
+                },
+
+                ["safe browsing"] = new[]
+                {
+                    "safe browsing", "browsing safety",
+                    "internet safety", "web safety",
+                    "unsafe website", "website security",
+                    "browser security"
+                }
+            };
+
+            foreach (var topic in topicKeywords)
+            {
+                if (topic.Value.Any(keyword =>
+                    input.Contains(keyword,
+                        StringComparison.OrdinalIgnoreCase)))
+                {
+                    matchedTopics.Add(topic.Key);
+                }
+            }
+
+            return matchedTopics;
         }
     }
 }
+
